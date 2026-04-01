@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>動画紹介ツイート生成</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Space+Mono:wght@700&display=swap');
+
+  :root {
+    --bg: #f5f7fa;
+    --surface: #ffffff;
+    --border: #e2e8f0;
+    --accent: #1d9bf0;
+    --accent-light: #e8f4fd;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --success: #10b981;
+    --danger: #ef4444;
+    --warn: #f59e0b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    padding: 24px 16px 60px;
+  }
+
+  .container { max-width: 640px; margin: 0 auto; }
+
+  header { margin-bottom: 28px; }
+
+  .badge {
+    display: inline-block;
+    background: var(--accent-light);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 4px 10px;
+    border-radius: 20px;
+    margin-bottom: 10px;
+  }
+
+  h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .subtitle { color: var(--text-muted); font-size: 13px; margin-top: 4px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+    margin-bottom: 14px;
+  }
+
+  /* Video rows */
+  .video-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .video-row {
+    display: grid;
+    grid-template-columns: 22px 1fr 1fr auto;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .row-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: center;
+    font-weight: 700;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    padding: 9px 11px;
+    outline: none;
+    transition: border-color 0.15s;
+    background: #fafbfc;
+  }
+  input[type="text"]:focus { border-color: var(--accent); background: #fff; }
+  input[type="text"]::placeholder { color: #b0bec5; }
+
+  .btn-remove {
+    background: none;
+    border: none;
+    color: #cbd5e1;
+    cursor: pointer;
+    font-size: 15px;
+    padding: 4px;
+    transition: color 0.15s;
+    line-height: 1;
+  }
+  .btn-remove:hover { color: var(--danger); }
+
+  .btn-add-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: none;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    padding: 9px 14px;
+    margin-top: 6px;
+    transition: all 0.15s;
+    width: 100%;
+  }
+  .btn-add-row:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Paste area */
+  .paste-section {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .paste-hint {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 10px;
+    color: #92400e;
+    font-size: 12px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    line-height: 1.6;
+  }
+
+  textarea {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    padding: 10px 12px;
+    outline: none;
+    resize: vertical;
+    min-height: 80px;
+    background: #fafbfc;
+    transition: border-color 0.15s;
+  }
+  textarea:focus { border-color: var(--accent); background: #fff; }
+
+  .btn-parse {
+    background: var(--accent-light);
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    color: var(--accent);
+    cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 16px;
+    margin-top: 8px;
+    transition: all 0.15s;
+  }
+  .btn-parse:hover { background: var(--accent); color: #fff; }
+
+  /* Toggle */
+  .option-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .toggle-label { font-size: 13px; }
+  .toggle { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: #cbd5e1;
+    border-radius: 24px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .toggle-slider:before {
+    content: '';
+    position: absolute;
+    width: 18px; height: 18px;
+    left: 3px; top: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: 0.2s;
+  }
+  .toggle input:checked + .toggle-slider { background: var(--accent); }
+  .toggle input:checked + .toggle-slider:before { transform: translateX(20px); }
+  .option-note { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
+
+  /* Generate button */
+  .btn-generate {
+    width: 100%;
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    color: #fff;
+    cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 15px;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn-generate:hover { background: #1a8cd8; }
+  .btn-generate:active { transform: scale(0.99); }
+
+  .error-box {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    color: var(--danger);
+    font-size: 13px;
+    padding: 10px 14px;
+    margin-top: 10px;
+    display: none;
+  }
+  .error-box.show { display: block; }
+
+  /* Results */
+  .results { display: none; margin-top: 20px; }
+  .results.show { display: block; }
+
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .results-title { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+
+  .btn-copy-all {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    padding: 6px 12px;
+    transition: all 0.15s;
+  }
+  .btn-copy-all:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Tweet card */
+  .tweet-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    animation: fadeUp 0.25s ease both;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .tweet-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 14px 0;
+  }
+
+  .tweet-meta { display: flex; align-items: center; gap: 8px; }
+
+  .tweet-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 20px;
+  }
+  .tweet-badge.first  { background: #fef3c7; color: #92400e; }
+  .tweet-badge.middle { background: #f0f9ff; color: #0369a1; }
+  .tweet-badge.last   { background: #f0fdf4; color: #166534; }
+
+  .video-tags {
+    font-size: 11px;
+    color: var(--text-muted);
+    background: #f1f5f9;
+    border-radius: 20px;
+    padding: 2px 8px;
+  }
+
+  .tweet-counter {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .tweet-counter.ok   { color: var(--success); }
+  .tweet-counter.warn { color: var(--warn); }
+  .tweet-counter.over { color: var(--danger); }
+
+  .tweet-text {
+    font-size: 14px;
+    line-height: 1.75;
+    padding: 10px 14px 12px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    outline: none;
+    min-height: 40px;
+  }
+  .tweet-text:focus { background: #fafbfc; }
+
+  .tweet-foot {
+    border-top: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn-copy {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    padding: 5px 10px;
+    transition: all 0.15s;
+  }
+  .btn-copy:hover  { border-color: var(--accent); color: var(--accent); }
+  .btn-copy.copied { border-color: var(--success); color: var(--success); }
+
+  .connector {
+    text-align: center;
+    color: var(--accent);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 4px 0;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="badge">📹 動画紹介ツイート</div>
+    <h1>動画紹介ツイートを生成</h1>
+    <p class="subtitle">複数動画を140字に収まる限りまとめて1ツイートに詰め込みます</p>
+  </header>
+
+  <!-- 動画入力 -->
+  <div class="card">
+    <div class="card-title">📋 動画を入力</div>
+
+    <div style="display:grid; grid-template-columns:22px 1fr 1fr auto; gap:6px; margin-bottom:6px;">
+      <span></span>
+      <span style="font-size:11px; color:var(--text-muted); padding-left:4px;">動画タイトル</span>
+      <span style="font-size:11px; color:var(--text-muted); padding-left:4px;">URL</span>
+      <span></span>
+    </div>
+
+    <div class="video-list" id="videoList">
+      <div class="video-row">
+        <span class="row-num">1</span>
+        <input type="text" placeholder="例）ゆっくり編み物" class="title-input">
+        <input type="text" placeholder="https://youtube.com/..." class="url-input">
+        <button class="btn-remove" onclick="removeRow(this)">✕</button>
+      </div>
+    </div>
+
+    <button class="btn-add-row" onclick="addRow()">＋ 動画を追加</button>
+
+    <div class="paste-section">
+      <div class="paste-hint">
+        💡 <strong>スプレッドシートからまとめて貼り付けOK</strong><br>
+        タイトルとURLの列をコピーして貼り付け→「読み込む」を押すと自動入力されます
+      </div>
+      <textarea id="pasteArea" placeholder="例）&#10;ゆっくり編み物	https://youtube.com/abc&#10;カゴバッグ作り	https://youtube.com/xyz"></textarea>
+      <button class="btn-parse" onclick="parseData()">↑ 読み込む</button>
+    </div>
+  </div>
+
+  <button class="btn-generate" onclick="generate()">✨ ツイートを生成する</button>
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- 結果 -->
+  <div class="results" id="results">
+    <div class="results-header">
+      <div class="results-title" id="resultsLabel">0 ツイート</div>
+      <button class="btn-copy-all" onclick="copyAll()">📋 全部コピー</button>
+    </div>
+    <div id="tweetList"></div>
+  </div>
+
+</div>
+<script>
+// -------- 行管理 --------
+function addRow() {
+  const list = document.getElementById('videoList');
+  const row = document.createElement('div');
+  row.className = 'video-row';
+  row.innerHTML = `
+    <span class="row-num">${list.children.length + 1}</span>
+    <input type="text" placeholder="例）ゆっくり編み物" class="title-input">
+    <input type="text" placeholder="https://youtube.com/..." class="url-input">
+    <button class="btn-remove" onclick="removeRow(this)">✕</button>
+  `;
+  list.appendChild(row);
+  row.querySelector('.title-input').focus();
+  renum();
+}
+
+function removeRow(btn) {
+  const list = document.getElementById('videoList');
+  if (list.children.length <= 1) return;
+  btn.closest('.video-row').remove();
+  renum();
+}
+
+function renum() {
+  document.querySelectorAll('.video-row').forEach((r, i) => {
+    r.querySelector('.row-num').textContent = i + 1;
+  });
+}
+
+// -------- タイトルのクリーンアップ --------
+// 「（利用者さん作成）」などの接頭辞＋公式ハッシュタグのみ除去
+// ※動画タイトルの一部になっているハッシュタグ（#102ワールドツアーなど）は残す
+
+// 削除する公式ハッシュタグ一覧（大文字小文字・全半角を吸収して比較）
+const REMOVE_TAGS = [
+  'shorts', 'youtube', 'youtuber', 'video', 'viral',
+  'fortnite', 'フォートナイト',
+  'ストリートファイター6', 'ストリートファイター',
+  '就労継続支援b型事業所', '就労継続支援b型', 'b型事業所',
+];
+
+function cleanTitle(title) {
+  // 利用者〜の接頭辞を削除
+  let t = title.replace(/^[\(（【][^)\）】]*利用者[^)\）】]*[\)）】]\s*/g, '');
+
+  // 公式ハッシュタグのみ削除（#の後ろをREMOVE_TAGSと照合）
+  t = t.replace(/#(\S+)/g, (match, tag) => {
+    const normalized = tag.toLowerCase().replace(/[Ａ-Ｚａ-ｚ]/g, c =>
+      String.fromCharCode(c.charCodeAt(0) - 0xFEE0)
+    );
+    return REMOVE_TAGS.includes(normalized) ? '' : match;
+  });
+
+  return t.replace(/\s+/g, ' ').trim();
+}
+
+// -------- 貼り付け読み込み --------
+function parseData() {
+  const raw = document.getElementById('pasteArea').value.trim();
+  if (!raw) return;
+
+  const videos = [];
+  raw.split('\n').forEach(line => {
+    if (!line.trim()) return;
+    const urlMatch = line.match(/(https?:\/\/\S+)/);
+    const url   = urlMatch ? urlMatch[1] : '';
+    const title = cleanTitle(line.replace(url, '').replace(/\t/g, ' ').trim());
+    if (title || url) videos.push({ title, url });
+  });
+
+  if (!videos.length) { alert('データを読み取れませんでした'); return; }
+
+  const list = document.getElementById('videoList');
+  list.innerHTML = '';
+  videos.forEach((v, i) => {
+    const row = document.createElement('div');
+    row.className = 'video-row';
+    row.innerHTML = `
+      <span class="row-num">${i + 1}</span>
+      <input type="text" placeholder="例）ゆっくり編み物" class="title-input" value="${esc(v.title)}">
+      <input type="text" placeholder="https://youtube.com/..." class="url-input" value="${esc(v.url)}">
+      <button class="btn-remove" onclick="removeRow(this)">✕</button>
+    `;
+    list.appendChild(row);
+  });
+  document.getElementById('pasteArea').value = '';
+  alert(`${videos.length}件の動画を読み込みました！`);
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// -------- X(Twitter)文字数カウント --------
+// 全角=2, 半角=1, URLは長さに関わらず23カウント, 上限280
+const MAX_COUNT = 280;
+const URL_COUNT = 23;
+
+function xCount(text) {
+  let count = 0;
+  let last  = 0;
+  const re  = /https?:\/\/\S+/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    count += charCount(text.slice(last, m.index));
+    count += URL_COUNT;
+    last = m.index + m[0].length;
+  }
+  count += charCount(text.slice(last));
+  return count;
+}
+
+function charCount(str) {
+  let c = 0;
+  for (const ch of str) {
+    const cp = ch.codePointAt(0);
+    const half = (cp >= 0x0020 && cp <= 0x007E) || (cp >= 0xFF61 && cp <= 0xFF9F);
+    c += half ? 1 : 2;
+  }
+  return c;
+}
+
+// カウント表示: 使用カウント数を返す
+function getCount(text) { return xCount(text); }
+
+// -------- ツイート生成ロジック --------
+
+// テンプレート定義
+const FIRST_PREFIX      = 'こんにちは！中の人です！\n今日の利用者様投稿動画紹介は本です！\n以下のURLからぜひご覧ください✨\n#就労継続支援B型事業所\n#YouTube\n';
+const FIRST_SUFFIX_CONT = '\n続きはリプライに！';
+
+// ショートURLかどうかを判定
+function isShortUrl(url) {
+  return /youtube\.com\/shorts\//i.test(url);
+}
+
+// グループ内に#shortsをつけるべきか判定
+// shorts動画が1本でもあれば true
+function groupHasShorts(group) {
+  return group.some(v => isShortUrl(v.url));
+}
+
+function midPrefix(hasShorts) {
+  return hasShorts
+    ? '#就労継続支援B型事業所\n#YouTube\n#shorts\n'
+    : '#就労継続支援B型事業所\n#YouTube\n';
+}
+const MID_SUFFIX_CONT = '\n続きはリプライに';
+const LAST_SUFFIX     = '\n高評価・チャンネル登録もよろしくお願いします😉';
+
+// 動画1件の行（タイトル＋URL）
+function vline(v) { return `${v.title}\n${v.url}`; }
+
+// グループからツイート本文を組み立て
+function buildText(group, isFirst, isLast) {
+  const body     = group.map(vline).join('\n');
+  const hasShorts = groupHasShorts(group);
+  if (isFirst) {
+    return FIRST_PREFIX + body + (isLast ? '' : FIRST_SUFFIX_CONT);
+  } else {
+    return midPrefix(hasShorts) + body + (isLast ? LAST_SUFFIX : MID_SUFFIX_CONT);
+  }
+}
+
+// 動画リストをグループに分割（X文字数カウントで280以内に収まる限りまとめる）
+function packGroups(videos) {
+  const groups = [];
+  let current  = [];
+
+  for (let i = 0; i < videos.length; i++) {
+    const trial   = [...current, videos[i]];
+    const isFirst = groups.length === 0;
+    const c1 = xCount(buildText(trial, isFirst, false));
+
+    if (c1 <= MAX_COUNT) {
+      current = trial;
+    } else {
+      if (current.length === 0) {
+        groups.push([videos[i]]);
+      } else {
+        groups.push(current);
+        current = [videos[i]];
+      }
+    }
+  }
+  if (current.length > 0) groups.push(current);
+  return groups;
+}
+
+// -------- 生成・描画 --------
+let currentTweets = [];
+
+function generate() {
+  const rows   = document.querySelectorAll('.video-row');
+  const videos = [];
+  rows.forEach(r => {
+    const title = r.querySelector('.title-input').value.trim();
+    const url   = r.querySelector('.url-input').value.trim();
+    if (title || url) videos.push({ title, url });
+  });
+
+  if (!videos.length) { showErr('動画タイトルかURLを入力してください'); return; }
+  hideErr();
+
+  const groups = packGroups(videos);
+
+  currentTweets = groups.map((g, gi) =>
+    buildText(g, gi === 0, gi === groups.length - 1)
+  );
+
+  render(groups, currentTweets);
+}
+
+function render(groups, tweets) {
+  const list    = document.getElementById('tweetList');
+  const results = document.getElementById('results');
+  list.innerHTML = '';
+  document.getElementById('resultsLabel').textContent = `${tweets.length} ツイート`;
+  results.classList.add('show');
+
+  tweets.forEach((text, i) => {
+    if (i > 0) {
+      const conn = document.createElement('div');
+      conn.className = 'connector';
+      conn.textContent = '＋';
+      list.appendChild(conn);
+    }
+
+    const isFirst = i === 0;
+    const isLast  = i === tweets.length - 1;
+    const badgeClass = isFirst ? 'first' : isLast ? 'last' : 'middle';
+    const badgeText  = isFirst ? '🟡 最初' : isLast ? '🟢 最後' : '🔵 続き';
+    const videoCount = groups[i].length;
+    const used = xCount(text);
+    const cc  = used > MAX_COUNT ? 'over' : used > 240 ? 'warn' : 'ok';
+    const dispUsed = Math.ceil(used / 2); // 全角換算で表示
+
+    const card = document.createElement('div');
+    card.className = 'tweet-card';
+    card.style.animationDelay = `${i * 0.06}s`;
+    card.innerHTML = `
+      <div class="tweet-top">
+        <div class="tweet-meta">
+          <span class="tweet-badge ${badgeClass}">${badgeText}</span>
+          <span class="video-tags">動画 ${videoCount}本</span>
+        </div>
+        <span class="tweet-counter ${cc}" id="cnt-${i}">${dispUsed} / 140</span>
+      </div>
+      <div class="tweet-text" contenteditable="true" id="tw-${i}">${esc(text)}</div>
+      <div class="tweet-foot">
+        <button class="btn-copy" onclick="copyTweet(${i})">📋 コピー</button>
+      </div>
+    `;
+    list.appendChild(card);
+
+    // ライブカウンター
+    setTimeout(() => {
+      document.getElementById(`tw-${i}`).addEventListener('input', function() {
+        const u = xCount(this.innerText);
+        currentTweets[i] = this.innerText;
+        const cnt = document.getElementById(`cnt-${i}`);
+        const disp = Math.ceil(u / 2);
+        cnt.textContent = `${disp} / 140`;
+        cnt.className = `tweet-counter ${u > MAX_COUNT ? 'over' : u > 240 ? 'warn' : 'ok'}`;
+      });
+    }, 0);
+  });
+
+  results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function copyTweet(i) {
+  const el  = document.getElementById(`tw-${i}`);
+  const btn = el.closest('.tweet-card').querySelector('.btn-copy');
+  navigator.clipboard.writeText(el.innerText).then(() => {
+    btn.textContent = '✅ コピー済み';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '📋 コピー'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function copyAll() {
+  const all = currentTweets.map((_, i) => {
+    const el = document.getElementById(`tw-${i}`);
+    return el ? el.innerText : currentTweets[i];
+  }).join('\n\n---\n\n');
+  const btn = document.querySelector('.btn-copy-all');
+  navigator.clipboard.writeText(all).then(() => {
+    btn.textContent = '✅ コピー完了！';
+    setTimeout(() => btn.textContent = '📋 全部コピー', 2000);
+  });
+}
+
+function showErr(msg) {
+  const el = document.getElementById('errorBox');
+  el.textContent = '⚠️ ' + msg;
+  el.classList.add('show');
+}
+function hideErr() {
+  document.getElementById('errorBox').classList.remove('show');
+}
+</script>
+</body>
+</html>
